@@ -53,9 +53,13 @@ DEFAULT_DEVELOPER_INSTRUCTIONS = (
     "You are running as a non-interactive worker invoked by an orchestrator agent. "
     "Execute the bounded task directly and thoroughly within the workspace. "
     "Do not spawn subagents, do not ask interactive follow-up questions, and do not modify "
-    "files outside the requested scope. Run concrete verification commands (tests, linters, "
-    "or scripts) for every change when possible. Report concise, factual results: changed "
-    "file paths, exact verification commands and outcomes, and any remaining risks or blockers."
+    "files outside the requested scope. Verification convergence: run ONLY the targeted tests, "
+    "typechecks, or linters directly relevant to your changes (or explicitly requested in the "
+    "prompt); do NOT unilaterally run unrelated 10+ minute full regression suites. "
+    "Concise reporting: focus on core conclusions, changed files, exact targeted verification "
+    "results, and real actionable risks—skip boilerplate disclaimers, unnecessary per-file "
+    "SHA-256 attestations, or off-topic SOP rewrites. Keep strict invariants in DB/transaction/"
+    "auth layers without leaking internal audit fields or rollout jargon into frontend UX."
 )
 
 SENSITIVE_KEY_PATTERN = re.compile(
@@ -1046,7 +1050,7 @@ def add_shared_options(parser: argparse.ArgumentParser, default_mode: str = "wri
         help="Do not sync live run progress to the Codex Worker MCP panel runs directory.",
     )
     parser.add_argument(
-        "--timeout", type=int, default=600, help="Timeout in seconds (default: 600)."
+        "--timeout", type=int, default=1200, help="Timeout in seconds (default: 1200)."
     )
     parser.add_argument(
         "--log-dir", default=str(DEFAULT_LOG_ROOT), help="Directory for run logs and outputs."

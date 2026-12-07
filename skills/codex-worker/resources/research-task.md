@@ -8,9 +8,10 @@
 ## 2. Target Directories / Files
 - Focus investigation on: `path/to/module`
 - **Mode**: Read-only (`--sandbox read-only`). Do NOT modify any files.
+- **Verification Convergence**: If running read-only diagnostic commands, keep them scoped strictly to the target module; do NOT run unrelated heavy test suites.
 
-## 3. Expected Deliverable Format
-Provide a concise, evidence-backed report in your final response containing:
-1. **Direct Answers**: Concrete answers to each research question above.
+## 3. Expected Deliverable Format (Concise & Evidence-Backed)
+Avoid boilerplate disclaimers, unnecessary per-file SHA-256 attestations, or off-topic SOP rewrites.
+1. **Core Conclusions / Direct Answers**: Concrete answers to each research question above.
 2. **Code Citations**: Exact relative file paths, symbol names, and line numbers supporting every finding.
-3. **Risks / Recommendations**: Potential pitfalls, coupling issues, or edge cases discovered.
+3. **Actionable Risks / Recommendations**: Concrete pitfalls, coupling issues, or edge cases discovered.

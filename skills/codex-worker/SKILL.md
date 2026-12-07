@@ -12,117 +12,115 @@ description: >-
 
 > **Priority Rule**: When the `codex-in-anti` plugin (`start_codex_task` / `wait_codex_task`) is loaded, **use `codex-worker-mcp` as the primary channel** (live inline UI + `--ignore-user-config` token savings + Git worktree support). Use this CLI skill only when MCP is unavailable or when piping a very large spec file over stdin.
 
-When this skill is active, operate strictly in an **Architect + Worker + Reviewer** split:
+When this skill is active, operate strictly in a **Chief Architect + Deep-Engineering Specialist + Reviewer** split:
 
-- **Your Role (Antigravity — Gemini / Opus)**: Chief Architect, Spec Writer, and Strict Quality Gatekeeper.
-- **Codex CLI's Role (`codex exec`)**: Sandboxed Implementation / Research Worker executing inside the workspace.
-- **Hard Boundary**: For any task routed to `codex-worker`, do **NOT** directly modify project business or test source files with `edit_file` or `write_file`. You only author task specification files inside `<workspace>/.codex-tasks/` (plus process/documentation artifacts you own, such as `openspec/` docs, and Git operations when authorized). All production/test code changes must be performed by Codex CLI and verified by you.
-
----
-
-## Default Routing & Workflow Compatibility
-
-### 1. When to Dispatch vs. Handle Directly
-- **Dispatch to `codex-worker` (Default)**:
-  - Feature development, refactoring, bug investigation & fixing, test authoring/fixing, or any non-trivial code edit (logic changes, multi-file changes, or ~15–20+ lines) → `-Sandbox workspace-write`.
-  - Unfamiliar module tracing, multi-file codebase exploration, architecture audits, or root-cause analysis → `-Sandbox read-only`.
-- **Handle Directly (Bypass Whitelist)**:
-  - Obvious micro-edits: typos, copy tweaks, 1–5 line trivial changes, or simple config edits.
-  - Frontend visual/UI design, localized styling polish, and final pixel-level layout/CSS touch-ups (for new pages or large redesigns, Antigravity locks down exact visual specs/tokens first and forbids Codex from improvising colors, typography, or layout).
-  - Pure Q&A / design discussion, documentation / README / Rules / Skills / `openspec/` maintenance.
-  - Git operations (`status`, `diff`, `commit`, `branch`, `merge`, cleanup) and running verification commands.
-  - User explicitly opts out (e.g., "直接改，不用 Codex").
-
-### 2. Compatibility with `development-workflow`
-`development-workflow` remains the cross-tool workflow source of truth (Direct / Lightweight / Full OpenSpec, documentation lifecycle, verification standards, Git completion). `codex-worker` operates purely as the **execution & research backend** underneath it:
-- **Direct**: You clarify & design → Codex implements → You independently review `git diff` & verify.
-- **Lightweight / Full OpenSpec**: You author and maintain `openspec/` artifacts (`proposal`, `specs`, `design`, `tasks`), verify acceptance criteria, and execute archive / Git completion. Translate code & test tasks into `.codex-tasks/` specs for Codex to implement, then review, verify, and check off `- [x]` yourself.
+- **Your Role (Antigravity)**: Chief Architect, Direct Owner of Frontend UI/UX & Small-to-Medium Single-Module Edits, and Quality Gatekeeper.
+- **Codex CLI's Role (`codex exec`)**: Deep-water backend engineer, cross-file scout, and read-only Architecture Critic.
+- **Hard Boundary**: For any task routed to `codex-worker`, author the bounded specification inside `<workspace>/.codex-tasks/`, delegate execution to Codex CLI, and independently inspect `git diff` + run targeted verification yourself.
 
 ---
 
-## Pre-Flight Check: Git Repository Baseline
+## 1. Routing Boundary & Workflow Compatibility
 
-`codex exec` requires a Git repository by default, and `git diff` is essential for your review gate. Before dispatching a task in a workspace:
+### Handle Directly in Antigravity vs. Delegate to Codex
+- **Handle Directly in Antigravity**:
+  - Frontend UI/UX interaction design, copy/styling polish, and localized visual touch-ups.
+  - Single-module or small-to-medium (~150 LOC or less, clear path) feature edits and bugfixes.
+  - Simple BFF route passthroughs and straightforward config tweaks.
+  - `openspec/` artifacts, documentation/README/Rules/Skills maintenance, Git operations, deployments, and verification runs.
+  - User explicitly asks to edit directly.
+- **Delegate to Codex (Deep Engineering & Architecture Critic)**:
+  - **Large-scope cross-file scouting** → `-Sandbox read-only` ([research-task.md](./resources/research-task.md)).
+  - **Architecture Critic / Second-Opinion Review** before finalizing major designs, OpenSpec proposals, DB schemas, or high-risk releases → `-Sandbox read-only` ([architecture-review-task.md](./resources/architecture-review-task.md)). Focus on verifying real codebase constraints, surfacing hidden assumptions/blind spots (FKs, concurrency, permissions, compatibility, rollback), and proposing better alternatives; filter out filler before presenting to the user.
+  - **High-risk core backend domains**: money/ledger, inventory, order state machines, concurrency locks, idempotency, auth boundaries, DB migrations → `-Sandbox workspace-write`.
+  - **Complex cross-service refactors** and **complex integration regressions** → `-Sandbox workspace-write`.
+
+### Compatibility with `development-workflow`
+`development-workflow` remains the cross-tool workflow source of truth (Direct / Lightweight / Full OpenSpec, documentation lifecycle, verification standards, Git completion). `codex-worker` operates purely as the fallback execution/review backend underneath it.
+
+---
+
+## 2. Tiered `ReasoningEffort` & Model Routing (Default: `high`)
+
+`run-codex.ps1` and `run-codex.sh` default explicitly to `high` so fallback runs do not inherit an unintended `xhigh` from `~/.codex/config.toml`. Pick the tier explicitly by complexity:
+
+- `medium`: Mechanical bulk replacements, straightforward targeted test additions, or tightly bounded localized edits.
+- `high` (**default**): Standard complex feature implementation, cross-file read-only scouting, Architecture Critic second-opinion reviews, routine cross-module refactors.
+- `xhigh`: High-risk core domains (money/ledger, concurrency locks, DB migrations & least-privilege grants, auth/security boundaries, complex multi-service idempotent recovery) and hard root-cause bug hunts.
+- `max` / `ultra` (and optional `-Model gpt-6.2-astra` when available): Reserved strictly for extreme architecture breakthroughs, multi-round unresolved concurrency/production incidents, or stress-testing critical designs.
+
+---
+
+## 3. Anti-Over-Defense & Verification Convergence Guards
+
+Include these rules in every spec (already embedded in `./resources/*.md`):
+1. **Verification Convergence**: Specify exact targeted test slices / typechecks / linters directly relevant to the change; forbid unilaterally running unrelated 10+ minute full regression suites.
+2. **Concise Reporting**: Focus on core conclusions, changed files, exact targeted verification results, and real actionable risks. Forbid boilerplate disclaimers ("do not equate A with B"), unnecessary per-file SHA-256 attestations, or off-topic SOP rewrites.
+3. **Backend vs. Frontend Defense Separation**: Keep strict invariants and auditing in DB/transaction/auth layers; do not leak internal audit fields, forced manual reason inputs, or internal rollout jargon into clunky frontend UX.
+
+---
+
+## 4. Pre-Flight Check: Git Repository Baseline
 
 1. Run `git rev-parse --is-inside-work-tree` (sandboxed) in the workspace.
-2. **If already a Git repo**:
-   - Check `git status --short` so you know if there are pre-existing uncommitted changes before Codex starts.
-   - Note: `run-codex.ps1` / `run-codex.sh` automatically adds `.codex-tasks/` to `.git/info/exclude` so task files never pollute `git status` or the project's committed `.gitignore`.
-   - Special edge case: if the Git repo was just `git init`-ed with **zero commits** (`git rev-parse --verify HEAD` fails), ask or create an initial baseline commit first so `git diff` works cleanly.
-3. **If NOT a Git repo**:
-   - Ask the user whether to initialize local Git first (`git init -b main`, `git add .`, `git commit -m "chore: initial baseline"` — **recommended**), or pass `-SkipGitCheck` / `--skip-git-check` if they explicitly prefer running without Git.
+2. If already a Git repo, inspect `git status --short` (note: launcher scripts automatically exclude `.codex-tasks/` via `.git/info/exclude`). If the repo has zero commits, create an initial baseline commit so `git diff` works.
+3. If not a Git repo, ask whether to initialize Git first or pass `-SkipGitCheck` / `--skip-git-check`.
 
 ---
 
-## 5-Stage Delegation Lifecycle
+## 5. 5-Stage Delegation Lifecycle
 
 ### Stage 1: DEFINE (Research & Architecture)
-1. **Context-Efficient Scouting**:
-   - For small, localized tasks, inspect the 2–3 relevant files, types, interfaces, tests, and build scripts yourself.
-   - For unfamiliar modules or multi-file exploration, **dispatch a `read-only` reconnaissance pass first** using [research-task.md](./resources/research-task.md) so Codex scans the codebase and returns a concise report with exact file paths, symbol names, and line numbers. Then read only that report plus the key interface files to conserve your own context budget.
-2. Make all architectural and design decisions upfront (data structures, function signatures, file layout, edge cases). Do not leave architectural ambiguity for Codex to guess.
-3. If user requirements are ambiguous, clarify with the user **before** writing the spec.
+1. For unfamiliar multi-file areas, dispatch a `read-only` scouting pass ([research-task.md](./resources/research-task.md)).
+2. For major designs, OpenSpec proposals, DB schemas, or high-risk releases, dispatch a `read-only` Architecture Critic pass ([architecture-review-task.md](./resources/architecture-review-task.md)) before locking the plan.
+3. Clarify ambiguous requirements with the user before writing an implementation spec.
 
 ### Stage 2: COMPOSE (Write Task Specification)
 1. Pick the matching template from `./resources/`:
-   - Feature / refactoring: [implementation-task.md](./resources/implementation-task.md)
+   - Feature / core backend / refactoring: [implementation-task.md](./resources/implementation-task.md)
    - Bug investigation & fix: [bugfix-task.md](./resources/bugfix-task.md)
-   - Read-only exploration / second opinion: [research-task.md](./resources/research-task.md)
-2. Write the filled specification to `<workspace>/.codex-tasks/<task-id>-spec.md` (e.g., `.codex-tasks/001-auth-middleware-spec.md`).
-3. Always keep the rule in the spec forbidding Codex from running `git commit`, `git push`, `git reset --hard`, or `git checkout --` so every modification remains visible in the working tree for your inspection.
+   - Read-only exploration / audit: [research-task.md](./resources/research-task.md)
+   - Architecture Critic / second-opinion review: [architecture-review-task.md](./resources/architecture-review-task.md)
+2. Write the filled spec to `<workspace>/.codex-tasks/<task-id>-spec.md`.
+3. Keep the Git guard forbidding `git commit`, `git push`, `git reset --hard`, or `git checkout --`, and specify exact targeted verification commands.
 
 ### Stage 3: SPAWN (Dispatch to Local Codex CLI)
 
-> If the `codex-in-anti` plugin tools (`start_codex_task` / `wait_codex_task`) are available and your prompt fits comfortably (<16KB), use `codex-worker-mcp` instead. Use the launcher below only as a fallback when MCP is unavailable or when piping an oversized spec file via stdin.
+> Prefer `codex-worker-mcp` (`start_codex_task` / `wait_codex_task`) whenever MCP is available and prompt size is under ~16KB.
 
-Resolve `<skill-dir>` as the directory containing this `SKILL.md` file and invoke the launcher matching the host OS:
-- **Windows (`pwsh`)**: [run-codex.ps1](./scripts/run-codex.ps1)
+Resolve `<skill-dir>` and invoke the launcher matching the host OS:
+- **Windows (`pwsh` / `powershell`)**: [run-codex.ps1](./scripts/run-codex.ps1)
 - **macOS / Linux (`bash`)**: [run-codex.sh](./scripts/run-codex.sh)
 
-- **Execution Rule**: Because `codex` reads authentication from `~/.codex` and connects to the OpenAI API over the network, set `WaitMsBeforeAsync: 10000` when calling `run_command` (and if your `run_command` tool schema exposes a `BypassSandbox` parameter, set `BypassSandbox: true` ONLY on this dispatch command while keeping your own inspection/review commands sandboxed).
-- **Async Handling**: Coding tasks often take 30–180+ seconds. If the command moves to background after 10 seconds, **stop calling tools and wait** — the system automatically wakes you when the background task finishes. Never poll in a loop.
-- **Command Shape** (resolve `<skill-dir>` and `<workspace-abs-path>` to concrete literal paths — avoid `$(...)` or shell variables so user approval prefix-matches cleanly):
+- Set `WaitMsBeforeAsync: 10000` and `BypassSandbox: true` ONLY on this dispatch command (keep inspection/review commands sandboxed). If it backgrounds after 10s, stop calling tools and wait for completion.
+- Use literal paths (avoid `$(...)` or shell variables):
 
 ```powershell
-# Windows (PowerShell) — Implementation or Bugfix:
-pwsh -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>/scripts/run-codex.ps1" -WorkDir "<workspace-abs-path>" -SpecFile "<workspace-abs-path>/.codex-tasks/<task-id>-spec.md" -SummaryFile "<workspace-abs-path>/.codex-tasks/<task-id>-summary.md" -Sandbox workspace-write
+# Windows — Implementation / Bugfix (default effort: high; pass -ReasoningEffort xhigh for high-risk core domains):
+pwsh -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>/scripts/run-codex.ps1" -WorkDir "<workspace-abs-path>" -SpecFile "<workspace-abs-path>/.codex-tasks/<task-id>-spec.md" -SummaryFile "<workspace-abs-path>/.codex-tasks/<task-id>-summary.md" -Sandbox workspace-write -ReasoningEffort high
 
-# Windows (PowerShell) — Read-only Research / Audit:
-pwsh -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>/scripts/run-codex.ps1" -WorkDir "<workspace-abs-path>" -SpecFile "<workspace-abs-path>/.codex-tasks/<task-id>-spec.md" -SummaryFile "<workspace-abs-path>/.codex-tasks/<task-id>-summary.md" -Sandbox read-only
+# Windows — Read-Only Scouting / Architecture Critic:
+pwsh -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>/scripts/run-codex.ps1" -WorkDir "<workspace-abs-path>" -SpecFile "<workspace-abs-path>/.codex-tasks/<task-id>-spec.md" -SummaryFile "<workspace-abs-path>/.codex-tasks/<task-id>-summary.md" -Sandbox read-only -ReasoningEffort high
 ```
 
 ```bash
-# macOS / Linux (Bash):
-bash "<skill-dir>/scripts/run-codex.sh" --work-dir "<workspace-abs-path>" --spec-file "<workspace-abs-path>/.codex-tasks/<task-id>-spec.md" --summary-file "<workspace-abs-path>/.codex-tasks/<task-id>-summary.md" --sandbox workspace-write
+# macOS / Linux:
+bash "<skill-dir>/scripts/run-codex.sh" --work-dir "<workspace-abs-path>" --spec-file "<workspace-abs-path>/.codex-tasks/<task-id>-spec.md" --summary-file "<workspace-abs-path>/.codex-tasks/<task-id>-summary.md" --sandbox workspace-write --reasoning-effort high
 ```
 
-Optional flags supported by `run-codex.ps1` (and `--kebab-case` equivalents in `run-codex.sh`):
-- `-Model "<model-slug>"` (`--model`): Overrides Codex's default model for this run. Only set when the user asks for a specific model; omit otherwise to use `~/.codex/config.toml` default.
-- `-ReasoningEffort "<level>"` (`--reasoning-effort`): Overrides Codex's thinking effort (`minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`) via `-c model_reasoning_effort=...`. Set when the user requests a specific thinking intensity; omit otherwise to use `~/.codex/config.toml` default.
-- `-ResumeLast` (`--resume-last`): Resumes the most recent Codex session in `-WorkDir` (use for Stage 5 rework when dispatched via CLI).
-- `-SkipGitCheck` (`--skip-git-check`): Allows execution outside a Git repository when explicitly requested.
-- `-Image "<file-path>"` (`--image`): Attaches reference screenshot/mockup file(s) to the prompt.
+Optional flags (`run-codex.ps1` / `run-codex.sh`):
+- `-Model "<model-slug>"` (`--model`): Override model (e.g., `gpt-6.2-astra` for extreme breakthroughs).
+- `-ReasoningEffort "<level>"` (`--reasoning-effort`): Defaults to `high`; accepts `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`.
+- `-ResumeLast` (`--resume-last`): Resume the most recent Codex session in `-WorkDir` for rework.
+- `-SkipGitCheck` (`--skip-git-check`): Allow execution outside a Git repo when explicitly requested.
+- `-Image "<file-path>"` (`--image`): Attach reference screenshot/mockup file(s).
 
 ### Stage 4: REVIEW (Strict Independent Acceptance)
-**Never trust Codex's summary at face value.** Perform all three checks yourself (in Standard Sandbox Mode):
-
-1. **Read Worker Summary**: Read `<workspace>/.codex-tasks/<task-id>-summary.md` to understand Codex's claimed changes, test runs, and caveats.
-2. **Inspect Actual Diffs**:
-   - Run `git status --short` (check for untracked files or unexpected deletions).
-   - Run `git diff` (and read new untracked files with `read_file`) to review every changed line against your Stage 2 spec:
-     - Did Codex follow the exact architecture and interfaces?
-     - Did it touch any forbidden files?
-     - Are error handling, types, security, and edge cases properly handled?
-3. **Run Independent Verification**: Run the project's test suite, typechecker, or linter yourself to confirm everything passes cleanly.
+**Never trust Codex's summary blindly.** Perform all checks yourself (in Standard Sandbox Mode):
+1. Read `<workspace>/.codex-tasks/<task-id>-summary.md` and filter out any non-actionable boilerplate.
+2. Run `git status --short` and `git diff` (plus read untracked files) to verify architecture conformance, boundaries, and edge cases.
+3. Independently run the targeted verification commands yourself.
 
 ### Stage 5: VERDICT (Approve or Rework)
-- **If Review Fails**:
-  1. Write concrete, actionable feedback (exact file paths, line numbers, design deviations, or compiler/test error output) to `<workspace>/.codex-tasks/<task-id>-rework-1.md`.
-  2. Dispatch rework by re-running the launcher with `-ResumeLast` (`--resume-last`), pointing `-SpecFile` to the rework file and `-SummaryFile` to `<task-id>-rework-1-summary.md`.
-  3. Repeat Stage 4 review. Limit automatic rework to **at most 2 rounds**; if Codex still fails after 2 rounds, halt and report the exact blocker to the user.
-- **If Review Passes**:
-  Report concisely to the user:
-  1. Architectural design summary;
-  2. Files created/modified by Codex;
-  3. Your independent review & test verification results;
-  4. Remind the user that changes are ready in the working tree for their final look or `git commit`.
+- **If Review Fails**: Write concrete file/line/error feedback to `<workspace>/.codex-tasks/<task-id>-rework-1.md`, re-run with `-ResumeLast`, and limit automatic rework to **at most 2 rounds** before escalating the exact blocker.
+- **If Review Passes**: Present a concise summary (core conclusions, changed files, independent targeted verification results, and any real remaining risks) and remind the user that edits are ready in the working tree for review / `git commit`.

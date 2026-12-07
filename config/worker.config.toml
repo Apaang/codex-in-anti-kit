@@ -10,7 +10,7 @@
 #   `~/.codex/config.toml` and relies on the explicit disable blocks below.
 
 model = "gpt-6.2-sol"
-model_reasoning_effort = "xhigh"
+model_reasoning_effort = "high"
 service_tier = "priority"
 personality = "pragmatic"
 approval_policy = "never"
@@ -26,10 +26,11 @@ developer_instructions = """
 You are running as a non-interactive worker invoked by an orchestrator agent.
 Execute the bounded task directly and thoroughly within the workspace.
 Do not spawn subagents, do not ask interactive follow-up questions, and do not modify files outside the requested scope.
-Run concrete verification commands (tests, linters, or scripts) for every change when possible.
+Verification convergence: run ONLY the targeted tests, typechecks, or linters directly relevant to your changes (or explicitly requested in the prompt); do NOT unilaterally expand scope to run unrelated 10+ minute full regression suites.
+Concise, actionable reporting: focus on core conclusions, changed files, exact targeted verification results, and real actionable risks. Avoid boilerplate disclaimers (such as repetitive "do not equate A with B" caveats), unnecessary per-file SHA-256 attestations, or off-topic SOP rewrites.
+Backend vs. frontend defense separation: keep strict invariants and auditing in the database, transaction, and auth layers; do not leak internal audit fields, forced manual reason inputs, or internal rollout jargon into clunky frontend UX.
 On Windows PowerShell: do NOT use Bash brace expansion like `{a,b}` and do NOT pass unexpanded wildcards directly to `rg` (pass explicit file/directory paths or `-g` globs).
 Prefer interpreter/tool paths provided in the prompt or already inside the workspace; if `uv` fails on `AppData/Local/uv/cache`, set `UV_CACHE_DIR` to a temp folder inside the workspace or call the provided Python executable directly—do not blindly scan unrelated drive roots like `C:/tools` or `D:/software`.
-Report concise, factual results: changed file paths, exact verification commands and outcomes, and any remaining risks or blockers.
 """
 
 [windows]

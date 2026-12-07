@@ -6,7 +6,7 @@ SUMMARY_FILE=""
 WORK_DIR="$(pwd)"
 SANDBOX="workspace-write"
 MODEL=""
-REASONING_EFFORT=""
+REASONING_EFFORT="high"
 RESUME_LAST=0
 SKIP_GIT_CHECK=0
 IMAGES=()
@@ -72,6 +72,13 @@ if [[ -n "$MODEL" ]]; then
   ARGS+=("--model" "$MODEL")
 fi
 if [[ -n "$REASONING_EFFORT" ]]; then
+  case "$REASONING_EFFORT" in
+    minimal|low|medium|high|xhigh|max|ultra) ;;
+    *)
+      echo "[CODEX-WORKER] Invalid --reasoning-effort: $REASONING_EFFORT (expected: minimal|low|medium|high|xhigh|max|ultra)" >&2
+      exit 2
+      ;;
+  esac
   ARGS+=("-c" "model_reasoning_effort=\"$REASONING_EFFORT\"")
 fi
 for img in "${IMAGES[@]}"; do

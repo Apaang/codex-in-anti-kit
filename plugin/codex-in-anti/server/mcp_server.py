@@ -27,6 +27,7 @@ from typing import Any
 SERVER_DIR = Path(__file__).resolve().parent
 PLUGIN_ROOT = SERVER_DIR.parent
 APP_URI = "ui://codex-in-anti/app.html"
+VALID_EFFORTS = ("minimal", "low", "medium", "high", "xhigh", "max", "ultra")
 
 
 def load_codex_run_module() -> Any:
@@ -265,6 +266,8 @@ class RunManager:
         model_str = str(model).strip() if isinstance(model, str) and model.strip() else None
         effort = params.get("effort")
         effort_str = str(effort).strip() if isinstance(effort, str) and effort.strip() else None
+        if effort_str is not None and effort_str not in VALID_EFFORTS:
+            raise ValueError(f"'effort' must be one of: {', '.join(VALID_EFFORTS)}.")
         persist = bool(params.get("persist", False))
         resume_sid = params.get("session_id")
         resume_sid_str = (
@@ -756,11 +759,22 @@ TOOLS_DEF: list[dict[str, Any]] = [
                     "default": "isolated",
                     "description": "Config isolation mode (default: isolated whitelist).",
                 },
-                "model": {"type": "string", "description": "Optional Codex model override."},
+                "model": {
+                    "type": "string",
+                    "description": (
+                        "Optional Codex model override (defaults to worker.config.toml, e.g. 'gpt-6.2-sol'; "
+                        "use 'gpt-6.2-astra' only when explicitly needed for extreme architecture or concurrency breakthroughs)."
+                    ),
+                },
                 "effort": {
                     "type": "string",
                     "enum": ["minimal", "low", "medium", "high", "xhigh", "max", "ultra"],
-                    "description": "Reasoning effort override.",
+                    "description": (
+                        "Reasoning effort override (defaults to worker.config.toml: 'high'). "
+                        "Tiering: 'medium' (mechanical/localized), 'high' (default complex dev/scouting/architecture critique), "
+                        "'xhigh' (money/inventory/locks/migrations/auth/hard bugs), "
+                        "'max' or 'ultra' (extreme multi-round breakthroughs only)."
+                    ),
                 },
                 "worktree": {
                     "type": "string",
@@ -799,8 +813,8 @@ TOOLS_DEF: list[dict[str, Any]] = [
                 "run_id": {"type": "string", "description": "Run ID returned by start_codex_task."},
                 "timeout": {
                     "type": "integer",
-                    "default": 600,
-                    "description": "Maximum seconds to wait for completion.",
+                    "default": 120,
+                    "description": "Maximum seconds to wait per slice (capped at 120s; call again while status='running').",
                 },
             },
         },

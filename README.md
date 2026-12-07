@@ -39,8 +39,8 @@
 | 组件 | 安装目标路径 | 作用 |
 | --- | --- | --- |
 | **Codex Worker 插件 + MCP** | `~/.gemini/config/plugins/codex-in-anti/` | 注册 `start_codex_task`、`wait_codex_task`、`open_codex_panel` 与实时内嵌面板，自带 `codex-worker-mcp` Skill |
-| **隔离 Worker 配置** | `~/.codex/worker.config.toml` | 默认 `gpt-6.2-sol` + `xhigh` + `priority`（Fast），配合 `--ignore-user-config` 仅白名单透传必要配置，跳过桌面插件/记忆/MCP 节省上下文 |
-| **默认分工与前端规则** | 追加/幂等更新到 `~/.gemini/GEMINI.md` | 编码/重构/排错/测试默认委派 Codex；**前端审美设计与局部样式精修留给 Antigravity**，新页面走“摸底 → 精确规格 → Codex 工程落地 → 视觉验收抛光”四步接力 |
+| **隔离 Worker 配置** | `~/.codex/worker.config.toml` | 默认 `gpt-6.2-sol` + `high` + `priority`（Fast），按复杂度显式分级路由至 `medium`/`high`/`xhigh`/`max`·`ultra`；配合 `--ignore-user-config` 仅白名单透传必要配置，跳过桌面插件/记忆/MCP 节省上下文 |
+| **分工与二审规则** | 追加/幂等更新到 `~/.gemini/GEMINI.md` | 主控直做前端 UI/UX 与中小改动（≤~150 行），Codex 专攻高危核心后端/跨文件摸底/重大方案只读二审（Architecture Critic），内置验证收敛、去废话与前后端防御分离约束 |
 | **CLI 兜底技能** | `~/.gemini/config/skills/codex-worker/` | 当 MCP 不可用或需要通过 stdin 传递 >16KB 超长 Spec 时自动降级使用 |
 
 ### 相比原版的主要稳定性补丁
@@ -48,6 +48,7 @@
 - **Windows 沙箱与代理透传**：`codex_run.py` 在 `--ignore-user-config` 隔离模式下白名单透传 `[windows].sandbox = "elevated"` 与 `features.respect_system_proxy`，解决 Windows 下 Codex 子命令报 `blocked by policy` 的问题。
 - **Windows 文件锁防假死**：`mcp_server.py` 的 `state.json` 写入改为每线程独立 `.tmp` + `OSError`/`PermissionError` 重试，外层加 `try/finally` 确保 `done_event` 必被唤醒。
 - **绕开 Antigravity 3 分钟 MCP 硬超时**：单次 `wait_codex_task` 最长等待 120s 后返回 `wait_timed_out: true`（`isError: false`）并提示继续等待；等待调用派发到独立守护线程，不再阻塞面板实时事件轮询；单任务默认总超时提升至 1200s（20 分钟）。
+- **分级 `effort` 路由与反过度防御**：默认思考深度收敛为 `high`（`worker.config.toml` 与 CLI fallback 均对齐 `high`），高危域/疑难根因显式升档 `xhigh` 或 `max`/`ultra`（可选 `gpt-6.2-astra`）；内置验证收敛（仅跑定向测试切片，禁止擅自扩跑 10 分钟+ 全量回归）、去防御性套话与前后端防御分离约束，并提供方案二审（Architecture Critic）专用模板。
 - **幂等安装与安全保护**：`install.py` 绝不读取或覆盖 `~/.codex/auth.json` 和主 `~/.codex/config.toml`；修改已有 `worker.config.toml` 或 `GEMINI.md` 前自动生成 `.bak.<timestamp>` 备份；`GEMINI.md` 通过标记锚点幂等更新。
 
 ---
@@ -80,7 +81,7 @@ python3 /tmp/codex-in-anti-kit/install.py
 
 ```bash
 # 安装时顺便指定其他默认模型 / 思考深度 / 速度档位
-python3 install.py --model gpt-6.2-sol --effort xhigh --service-tier priority
+python3 install.py --model gpt-6.2-sol --effort high --service-tier priority
 
 # 只预览不写入
 python3 install.py --dry-run
@@ -102,7 +103,7 @@ python3 install.py --keep-worker-config
 
 ```toml
 model = "gpt-6.2-sol"
-model_reasoning_effort = "xhigh"   # low | medium | high | xhigh | max | ultra
+model_reasoning_effort = "high"    # low | medium | high | xhigh | max | ultra
 service_tier = "priority"          # default (Standard) | priority (Fast) | ultrafast (Ultrafast)
 ```
 
